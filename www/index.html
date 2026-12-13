@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Remake Studio 3D Anak</title>
+<meta name="claude:search" content="Studio animasi 3D untuk anak. Pengguna menulis ide cerita atau menempel transkrip video, memilih model karakter (beruang, kelinci, kucing, robot, dino), warna, dan latar, lalu karakter 3D lucu bercerita dengan suara dan teks. Hasilnya bisa direkam menjadi file video.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7c4dff">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#fff8ee;--card:#fff;--ink:#2b2540;--mute:#6b6585;--pri:#7c4dff;--acc:#ff7a59;--line:#e6e0f5;color-scheme:light dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17142a;--card:#221e3b;--ink:#f1eeff;--mute:#a9a3c7;--pri:#a58bff;--acc:#ff8f73;--line:#383259}}
+:root[data-theme="dark"]{--bg:#17142a;--card:#221e3b;--ink:#f1eeff;--mute:#a9a3c7;--pri:#a58bff;--acc:#ff8f73;--line:#383259}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:ui-rounded,"Nunito",system-ui,sans-serif;line-height:1.45}
+main{max-width:720px;margin:0 auto;padding:16px}
+h1{font-size:1.4rem;margin:4px 0 12px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:14px;margin-bottom:14px}
+label{display:block;font-weight:700;font-size:.85rem;margin:10px 0 4px}
+input,textarea,select{width:100%;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+input[type=color]{padding:2px;height:42px;min-width:48px}
+textarea{min-height:110px;resize:vertical}
+.row{display:flex;gap:8px}.row>*{flex:1}
+button{font:inherit;font-weight:800;border:0;border-radius:14px;padding:11px 14px;background:var(--pri);color:#fff;cursor:pointer}
+button.alt{background:var(--card);color:var(--ink);border:2px solid var(--line)}
+button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+button:disabled{opacity:.5}
+#go{width:100%;margin-top:14px;background:var(--acc);font-size:1.05rem}
+#status{font-size:.85rem;color:var(--mute);margin:8px 0 0;min-height:1.2em}
+#stage{position:relative;width:100%;border-radius:16px;overflow:hidden;background:#9be3ff}
+#stage canvas{display:block;width:100%;height:auto}
+#bubble{position:absolute;left:8px;right:8px;bottom:8px;background:rgba(255,255,255,.95);color:#2b2540;border-radius:16px;padding:10px 12px;font-weight:700;font-size:.95rem;min-height:2.6em}
+.ctrl{display:flex;gap:8px;margin:10px 0;justify-content:center;flex-wrap:wrap}
+#chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+#chips button{flex:none;padding:6px 10px;font-size:.8rem}
+details{margin-top:12px}summary{font-weight:800;cursor:pointer}
+.ch{display:flex;gap:6px;margin-top:8px}.ch input[type=text]{flex:1.2}.ch select{flex:1.3}.ch input[type=color]{flex:0 0 52px}
+.note{font-size:.78rem;color:var(--mute);margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>🎬 Remake Studio 3D Anak</h1>
+
+<section class="card">
+  <div id="stage"><div id="bubble"></div></div>
+  <div class="ctrl" id="ctrl" hidden>
+    <button class="alt" id="prev">⏮</button>
+    <button id="play">▶ Putar</button>
+    <button class="alt" id="next">⏭</button>
+    <button id="rec" style="background:#e5484d">🎥 Rekam Video</button>
+  </div>
+  <div id="chips"></div>
+</section>
+
+<section class="card">
+  <div class="row">
+    <button id="m1" class="alt on">📺 Dari Video</button>
+    <button id="m2" class="alt">💡 Dari Prompt</button>
+  </div>
+  <div id="urlw"><label for="url">Link YouTube (opsional)</label>
+  <input id="url" type="url" placeholder="https://youtube.com/watch?v=..."></div>
+  <label for="txt" id="txtl">Transkrip atau ringkasan video</label>
+  <textarea id="txt"></textarea>
+  <div class="row">
+    <div><label for="age">Usia anak</label><select id="age"><option>3-5 tahun</option><option selected>6-9 tahun</option></select></div>
+    <div><label for="sty">Gaya cerita</label><select id="sty"><option>Petualangan seru</option><option>Edukasi</option><option>Lucu</option></select></div>
+  </div>
+  <details>
+    <summary>🎨 Karakter &amp; latar</summary>
+    <div id="chedit"></div>
+    <label for="bgsel">Latar</label>
+    <select id="bgsel"></select>
+  </details>
+  <button id="go">✨ Buat Animasi</button>
+  <p id="status"></p>
+  <p class="note">Gunakan video milik sendiri atau yang sudah berizin. Naskah ditulis ulang dengan kata-kata baru. Video hasil rekaman berisi gambar, teks, dan musik latar; suara narasi hanya terdengar saat pemutaran.</p>
+</section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const MODEL={bear:"Beruang",bunny:"Kelinci",cat:"Kucing",robot:"Robot",dino:"Dino"};
+const CH=[{n:"Bimo",c:"#4da3ff",model:"bear"},{n:"Luna",c:"#ff7eb6",model:"bunny"},{n:"Kiko",c:"#ffc83d",model:"cat"}];
+const XS=[-2.6,0,2.6];
+const SET={
+ taman:{n:"Taman",bg:0x9be3ff,gr:0x7ddc6f,dec:"trees"},hutan:{n:"Hutan",bg:0xbfe8c0,gr:0x3f8f4a,dec:"forest"},
+ kelas:{n:"Kelas",bg:0xffe9b8,gr:0xd9a066,dec:"board"},rumah:{n:"Rumah",bg:0xffd6e0,gr:0xc9a27e,dec:"window"},
+ laut:{n:"Laut",bg:0x6fd3ff,gr:0x3fa7d6,dec:"bubbles"},angkasa:{n:"Angkasa",bg:0x1d1b4d,gr:0x5b5f97,dec:"stars"},
+ salju:{n:"Salju",bg:0xdff3ff,gr:0xffffff,dec:"snow"},gurun:{n:"Gurun",bg:0xffe2a8,gr:0xf0c27a,dec:"cactus"}
+};
+const EMO={happy:"😄",surprised:"😲",sad:"😢"};
+let scene,cam,ren,ground,deco,chars=[],scenes=[],cur=0,playing=false,speaking=-1,token=0,mode="video",onEnd=null,rec=null,comp=null,cx=null,aud=null;
+
+function makeChar(d,x){
+  const g=new THREE.Group(),m=c=>new THREE.MeshLambertMaterial({color:c});
+  const S=(r,c)=>new THREE.Mesh(new THREE.SphereGeometry(r,20,16),m(c));
+  const C=(r,h,c)=>new THREE.Mesh(new THREE.ConeGeometry(r,h,12),m(c));
+  const B=(w,h,e,c)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,e),m(c));
+  const rb=d.model==="robot";
+  const body=rb?B(1.3,1.4,1,d.c):S(.8,d.c);if(!rb)body.scale.set(1,1.1,.9);body.position.y=.9;g.add(body);
+  const head=new THREE.Group();head.position.y=2.1;g.add(head);
+  head.add(rb?B(1.5,1.3,1.3,d.c):S(.85,d.c));
+  [-1,1].forEach(s=>{
+    const e=S(.17,0xffffff);e.position.set(s*.3,.15,.7);head.add(e);
+    const p=S(.08,0x222222);p.position.set(s*.3,.15,.84);head.add(p);
+    const ch=S(.12,0xff9aa8);ch.position.set(s*.57,-.12,.66);ch.scale.z=.4;head.add(ch);
+    if(d.model==="bear"){const ear=S(.24,d.c);ear.position.set(s*.62,.7,0);head.add(ear)}
+    if(d.model==="bunny"){const ear=S(.2,d.c);ear.scale.set(.8,3,.8);ear.position.set(s*.4,1.2,0);head.add(ear)}
+    if(d.model==="cat"){const ear=C(.24,.5,d.c);ear.position.set(s*.5,.85,0);ear.rotation.z=-s*.3;head.add(ear)}
+  });
+  if(rb){const a=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,.4),m(0x888888));a.position.y=.85;head.add(a);const b=S(.1,0xff5252);b.position.y=1.1;head.add(b)}
+  if(d.model==="dino"){[-.4,0,.4].forEach(z=>{const k=C(.14,.4,0xffd166);k.position.set(0,.88-Math.abs(z)*.3,z);head.add(k)});const t=C(.25,.9,d.c);t.rotation.x=-Math.PI/2;t.position.set(0,.5,-1);g.add(t)}
+  const mouth=S(.13,0x6b1f2a);mouth.position.set(0,-.2,.8);mouth.scale.set(1.2,.35,.5);head.add(mouth);
+  const arms=[-1,1].map(s=>{const a=S(.22,d.c);a.position.set(s*.9,1,.2);g.add(a);return a});
+  [-1,1].forEach(s=>{const f=S(.28,d.c);f.position.set(s*.4,.1,.2);f.scale.y=.6;g.add(f)});
+  g.position.x=x;g.userData={head,mouth,arms};
+  return g;
+}
+
+function buildDeco(k){
+  if(deco)scene.remove(deco);
+  deco=new THREE.Group();
+  const sph=new THREE.SphereGeometry(1,14,10),cyl=new THREE.CylinderGeometry(1,1,1,12),cone=new THREE.ConeGeometry(1,1,12),box=new THREE.BoxGeometry(1,1,1);
+  const add=(g,c,x,y,z,sx,sy,sz)=>{const o=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c}));o.position.set(x,y,z);o.scale.set(sx,sy,sz);deco.add(o)};
+  const tree=(x,z,s,c)=>{add(cyl,0x8b5a2b,x,s*.6,z,.2*s,1.2*s,.2*s);add(cone,c,x,s*2,z,s*.9,s*1.6,s*.9)};
+  const d=SET[k].dec;
+  if(d==="trees"){[-5,4.5,-3.5].forEach((x,i)=>tree(x,-4-i,1.2,0x2e9e4f));add(sph,0xffd93d,5,7,-9,1.2,1.2,.3)}
+  if(d==="forest")for(let i=0;i<9;i++)tree(-8+i*2,-4-(i%3)*1.5,1.3+(i%2)*.4,i%2?0x1f7a3a:0x2e9e4f);
+  if(d==="board"){add(box,0x2f6b4f,0,3.5,-4,8,3.5,.2);add(box,0x8b5a2b,0,1.7,-4,8.4,.2,.3)}
+  if(d==="window"){add(box,0x9ad7ff,-3,3.6,-4,3,2.6,.2);add(box,0xffffff,-3,3.6,-3.9,.12,2.6,.1);add(box,0xe86a6a,3.2,1,-4,3,1.4,1)}
+  if(d==="bubbles")for(let i=0;i<14;i++){const r=.25+(i%3)*.1;add(sph,0xd8f6ff,-8+i*1.3,1+(i*37%7),-3-(i%3),r,r,r)}
+  if(d==="stars"){for(let i=0;i<40;i++)add(sph,0xffffff,((i*53)%17)-8,((i*29)%9)+1,-6,.06,.06,.06);add(sph,0xff9f43,5,4.5,-8,1.6,1.6,1.6)}
+  if(d==="snow"){for(let i=0;i<30;i++)add(sph,0xffffff,((i*47)%19)-9,((i*31)%8)+.5,-3-(i%4),.12,.12,.12);add(sph,0xffffff,-5,1,-4,1,1,1);add(sph,0xffffff,-5,2.4,-4,.7,.7,.7)}
+  if(d==="cactus"){[-5,5.5].forEach((x,i)=>{add(cyl,0x3f9b4a,x,1.2,-4-i,.35,2.4,.35);add(cyl,0x3f9b4a,x+.5,1.6,-4-i,.2,.9,.2)});add(sph,0xff9f1c,5,6.5,-9,1.3,1.3,.3)}
+  scene.add(deco);
+}
+function applySet(k){const s=SET[k]||SET.taman;scene.background=new THREE.Color(s.bg);ground.material.color.setHex(s.gr);buildDeco(SET[k]?k:"taman")}
+function bgKey(s){const v=$("bgsel").value;return v==="auto"?(s&&s.setting):v}
+
+function init3d(){
+  if(!window.THREE){$("status").textContent="Pustaka 3D gagal dimuat. Periksa internet lalu muat ulang.";return false}
+  scene=new THREE.Scene();
+  cam=new THREE.PerspectiveCamera(40,16/9,.1,100);cam.position.set(0,2,9.5);cam.lookAt(0,1.4,0);
+  ren=new THREE.WebGLRenderer({antialias:true});ren.setSize(960,540,false);
+  $("stage").insertBefore(ren.domElement,$("bubble"));
+  scene.add(new THREE.HemisphereLight(0xffffff,0x8888aa,1));
+  const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(3,6,5);scene.add(dl);
+  ground=new THREE.Mesh(new THREE.CircleGeometry(10,48),new THREE.MeshLambertMaterial({color:0x7ddc6f}));
+  ground.rotation.x=-Math.PI/2;scene.add(ground);
+  CH.forEach((d,i)=>{chars[i]=makeChar(d,XS[i]);scene.add(chars[i])});
+  applySet("taman");loop();
+  return true;
+}
+function drawCap(){
+  cx.drawImage(ren.domElement,0,0,960,540);
+  cx.font="700 30px system-ui,sans-serif";
+  const lines=[];let l="";
+  $("bubble").textContent.split(" ").forEach(w=>{if(cx.measureText(l+w).width>840&&l){lines.push(l);l=w+" "}else l+=w+" "});lines.push(l);
+  const h=lines.length*38+22,y=540-h-16;
+  cx.fillStyle="rgba(255,255,255,.93)";cx.fillRect(40,y,880,h);
+  cx.fillStyle="#2b2540";lines.forEach((s,i)=>cx.fillText(s,56,y+38+i*38));
+}
+function loop(){
+  requestAnimationFrame(loop);
+  const t=performance.now()/1000;
+  chars.forEach((c,i)=>{
+    const u=c.userData,sp=i===speaking;
+    c.position.z+=((sp?1.3:0)-c.position.z)*.1;
+    c.position.y=sp?Math.abs(Math.sin(t*6+i))*.3:Math.sin(t*2+i)*.05;
+    u.mouth.scale.y=sp?.3+Math.abs(Math.sin(t*14))*.9:.35;
+    u.arms.forEach((a,k)=>{a.position.y=1+(sp?Math.sin(t*8+k*Math.PI)*.35:0)});
+    u.head.rotation.z=sp?Math.sin(t*4)*.12:Math.sin(t*1.5+i)*.04;
+  });
+  ren.render(scene,cam);
+  if(comp)drawCap();
+}
+
+function who(name){const i=CH.findIndex(c=>c.n.toLowerCase()===String(name).toLowerCase());return i<0?0:i}
+function showScene(i){
+  cur=i;const s=scenes[i];
+  applySet(bgKey(s));speaking=who(s.speaker);
+  $("bubble").textContent=(EMO[s.mood]||"😄")+" "+CH[speaking].n+": "+s.text;
+  [...$("chips").children].forEach((b,k)=>b.classList.toggle("on",k===i));
+  if(playing)talk(s.text);
+}
+function advance(my){
+  if(my!==token||!playing)return;
+  if(cur<scenes.length-1)setTimeout(()=>{if(my===token&&playing)showScene(cur+1)},500);
+  else{playing=false;speaking=-1;$("play").textContent="↺ Ulangi";if(onEnd){const f=onEnd;onEnd=null;f()}}
+}
+function talk(text){
+  const my=++token;let done=false;
+  const go=()=>{if(!done){done=true;advance(my)}};
+  try{speechSynthesis.cancel()}catch(e){}
+  setTimeout(go,4000+text.length*150);
+  if(!("speechSynthesis" in window)){setTimeout(go,1500+text.length*65);return}
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang="id-ID";u.pitch=1.6;u.rate=.95;u.onend=go;u.onerror=go;
+  try{speechSynthesis.speak(u)}catch(e){setTimeout(go,1500+text.length*65)}
+}
+function halt(){playing=false;token++;speaking=-1;try{speechSynthesis.cancel()}catch(e){}$("play").textContent="▶ Putar"}
+function lock(on){["play","prev","next","go","rec"].forEach(id=>$(id).disabled=on)}
+
+async function saveFile(blob,name){
+  try{const d=await claude.use("downloads");
+    if(d){await d.save({filename:name,data:blob});$("status").textContent="Video siap disimpan.";return}
+  }catch(e){
+    if(e&&e.code==="declined")return;
+    if(e&&e.code==="host_unavailable"){$("status").textContent="Aplikasi ini tidak bisa menyimpan file. Buka di browser untuk menyimpan video.";return}
+  }
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();
+}
+function record(){
+  if(!scenes.length||rec)return;
+  if(!window.MediaRecorder){$("status").textContent="Perangkat ini belum mendukung rekam video.";return}
+  comp=document.createElement("canvas");comp.width=960;comp.height=540;cx=comp.getContext("2d");
+  const stream=comp.captureStream(30);
+  try{
+    const ac=new (window.AudioContext||window.webkitAudioContext)(),dst=ac.createMediaStreamDestination();
+    const sc=[523,587,659,784,880];let i=0;
+    const iv=setInterval(()=>{const o=ac.createOscillator(),g=ac.createGain();o.type="triangle";o.frequency.value=sc[(i*3+(i>>2))%5]*(i%8<4?1:.5);i++;
+      g.gain.setValueAtTime(.08,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.35);o.connect(g);g.connect(dst);o.start();o.stop(ac.currentTime+.4)},300);
+    dst.stream.getAudioTracks().forEach(t=>stream.addTrack(t));aud={ac,iv};
+  }catch(e){aud=null}
+  const mt=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm","video/mp4"].find(t=>MediaRecorder.isTypeSupported(t));
+  const chunks=[];
+  rec=new MediaRecorder(stream,mt?{mimeType:mt,videoBitsPerSecond:3000000}:{});
+  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  rec.onstop=()=>{
+    const type=rec.mimeType||"video/webm",ext=type.includes("mp4")?"mp4":"webm";
+    if(aud){clearInterval(aud.iv);try{aud.ac.close()}catch(e){}}
+    comp=null;rec=null;aud=null;lock(false);$("rec").textContent="🎥 Rekam Video";
+    saveFile(new Blob(chunks,{type}),"animasi-3d-anak."+ext);
+  };
+  rec.start(500);lock(true);$("rec").textContent="⏺ Merekam...";$("status").textContent="Merekam dari adegan pertama. Tunggu sampai selesai.";
+  cur=0;playing=true;token++;showScene(0);
+  onEnd=()=>setTimeout(()=>{if(rec&&rec.state!=="inactive")rec.stop()},1200);
+}
+
+function localScript(text){
+  const parts=(text.replace(/\s+/g," ").match(/[^.!?]+[.!?]*/g)||[]).map(s=>s.trim()).filter(s=>s.length>8).slice(0,8);
+  const k=Object.keys(SET),n=CH.map(c=>c.n);
+  const sc=[{setting:"taman",speaker:n[0],text:"Halo teman-teman! Ayo kita belajar hal seru hari ini!",mood:"happy"}];
+  parts.forEach((p,i)=>sc.push({setting:k[Math.floor(i/2)%k.length],speaker:n[(i+1)%3],text:p.split(" ").slice(0,18).join(" "),mood:"happy"}));
+  sc.push({setting:"taman",speaker:n[1],text:"Hore! Seru sekali. Sampai jumpa lagi ya!",mood:"happy"});
+  return sc;
+}
+function localIdea(idea){
+  const k=Object.keys(SET),n=CH.map(c=>c.n);
+  return [
+   {setting:"taman",speaker:n[0],text:"Halo teman-teman! Hari ini kita bercerita tentang "+idea.slice(0,80)+"!",mood:"happy"},
+   {setting:k[1],speaker:n[1],text:"Wah, kelihatannya seru sekali! Ayo mulai petualangannya!",mood:"surprised"},
+   {setting:k[4],speaker:n[2],text:"Lihat itu! Ada banyak kejutan di sini. Hihihi!",mood:"happy"},
+   {setting:k[5],speaker:n[0],text:"Kita harus saling membantu supaya sampai tujuan.",mood:"happy"},
+   {setting:k[6],speaker:n[1],text:"Terima kasih, teman-teman. Bekerja sama itu menyenangkan!",mood:"happy"},
+   {setting:"taman",speaker:n[2],text:"Hore! Sampai jumpa di cerita berikutnya!",mood:"happy"}];
+}
+
+async function generate(){
+  const txt=$("txt").value.trim(),vid=mode==="video";
+  if(txt.length<(vid?20:5)){$("status").textContent=vid?"Tempel transkrip atau ringkasan video dulu ya.":"Tulis ide ceritanya dulu ya.";return}
+  lock(true);halt();$("status").textContent="Claude sedang menulis naskah...";
+  let result=null;
+  try{
+    const sample=await claude.use("sample");
+    if(sample){
+      const chd=CH.map(c=>c.n+" ("+MODEL[c.model]+")").join(", ");
+      const prompt="Kamu penulis naskah animasi 3D anak. "+(vid?"Tulis ulang isi video berikut menjadi cerita animasi":"Buat cerita animasi orisinal dari ide berikut")+" berbahasa Indonesia untuk anak usia "+$("age").value+", gaya "+$("sty").value+".\nKarakter: "+chd+".\n"+
+      "Aturan: 8 sampai 10 adegan, dialog maksimal 20 kata, kata sederhana, ramah anak, ada pesan baik di akhir"+(vid?", jangan menyalin kalimat asli":"")+".\n"+
+      "Balas HANYA JSON: {\"scenes\":[{\"setting\":\""+Object.keys(SET).join("|")+"\",\"speaker\":\"nama karakter\",\"text\":\"...\",\"mood\":\"happy|surprised|sad\"}]}\n\n"+(vid?"ISI VIDEO:":"IDE:")+"\n"+txt.slice(0,6000);
+      const r=await sample.json(prompt,{cache:false});
+      if(r&&Array.isArray(r.scenes)&&r.scenes.length)result=r.scenes.slice(0,12).map(s=>({setting:String(s.setting),speaker:String(s.speaker),text:String(s.text).slice(0,200),mood:String(s.mood)}));
+    }
+  }catch(e){}
+  if(result)$("status").textContent="Selesai! "+result.length+" adegan siap diputar.";
+  else{result=vid?localScript(txt):localIdea(txt);$("status").textContent="Mode sederhana: naskah dibuat dari template otomatis."}
+  scenes=result;cur=0;$("ctrl").hidden=false;
+  const chips=$("chips");chips.textContent="";
+  scenes.forEach((s,i)=>{const b=document.createElement("button");b.className="alt";b.textContent=(i+1)+" · "+s.speaker;b.onclick=()=>{halt();showScene(i)};chips.appendChild(b)});
+  lock(false);showScene(0);
+  $("stage").scrollIntoView({behavior:"smooth"});
+}
+
+function setMode(m){
+  mode=m;$("m1").classList.toggle("on",m==="video");$("m2").classList.toggle("on",m==="prompt");
+  $("urlw").hidden=m!=="video";
+  $("txtl").textContent=m==="video"?"Transkrip atau ringkasan video":"Ide cerita (prompt)";
+  $("txt").placeholder=m==="video"?"Tempel transkrip di sini. Di YouTube: buka video, tekan Deskripsi, lalu Tampilkan transkrip.":"Contoh: Tiga sahabat naik roket ke bulan untuk mencari bintang yang hilang.";
+}
+function buildEditors(){
+  const box=$("chedit");
+  CH.forEach((d,i)=>{
+    const r=document.createElement("div");r.className="ch";
+    const n=document.createElement("input");n.type="text";n.maxLength=10;n.value=d.n;n.setAttribute("aria-label","Nama karakter "+(i+1));
+    const s=document.createElement("select");s.setAttribute("aria-label","Model karakter "+(i+1));
+    Object.keys(MODEL).forEach(k=>{const o=document.createElement("option");o.value=k;o.textContent=MODEL[k];if(k===d.model)o.selected=true;s.appendChild(o)});
+    const c=document.createElement("input");c.type="color";c.value=d.c;c.setAttribute("aria-label","Warna karakter "+(i+1));
+    const upd=()=>{
+      CH[i]={n:n.value.trim()||d.n,c:c.value,model:s.value};
+      scene.remove(chars[i]);chars[i]=makeChar(CH[i],XS[i]);scene.add(chars[i]);
+      if(scenes.length&&!rec)showScene(cur);
+    };
+    [n,s,c].forEach(e=>e.addEventListener("change",upd));
+    r.append(n,s,c);box.appendChild(r);
+  });
+  const bs=$("bgsel"),a=document.createElement("option");a.value="auto";a.textContent="Otomatis (ikuti cerita)";bs.appendChild(a);
+  Object.keys(SET).forEach(k=>{const o=document.createElement("option");o.value=k;o.textContent=SET[k].n;bs.appendChild(o)});
+  bs.onchange=()=>{if(scenes.length)showScene(cur);else applySet(bs.value==="auto"?"taman":bs.value)};
+}
+
+if(init3d()){
+  buildEditors();setMode("video");
+  $("bubble").textContent="Halo! Aku "+CH[0].n+". Atur karakter dan latar, lalu buat animasinya!";
+  $("go").onclick=generate;$("rec").onclick=record;
+  $("m1").onclick=()=>setMode("video");$("m2").onclick=()=>setMode("prompt");
+  $("play").onclick=()=>{
+    if(!scenes.length)return;
+    if(playing){halt();return}
+    if(cur>=scenes.length-1&&$("play").textContent.indexOf("Ulangi")>-1)cur=0;
+    playing=true;token++;$("play").textContent="⏸ Jeda";showScene(cur);
+  };
+  $("prev").onclick=()=>{if(scenes.length){halt();showScene(Math.max(0,cur-1))}};
+  $("next").onclick=()=>{if(scenes.length){halt();showScene(Math.min(scenes.length-1,cur+1))}};
+}
+</script>
+</body>
+</html>
